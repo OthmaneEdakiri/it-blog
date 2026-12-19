@@ -1,0 +1,272 @@
+@startuml class_diagram
+title IT Blog Platform – Class Diagram (domain model)
+
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam ArrowColor #444444
+skinparam class {
+  BackgroundColor White
+  BorderColor #444444
+  BackgroundColor<<later>> #EEEEEE
+  BorderColor<<later>> #999999
+}
+hide empty members
+
+' =====================================================
+' Identity & Access
+' =====================================================
+package "Identity & Access" {
+
+  class User {
+    +id : UUID
+    +name : String
+    +email : String {unique, case-insensitive}
+    -passwordHash : String
+    +slug : String {unique}
+    +bio : String
+    +avatarUrl : String
+    +isActive : Boolean
+    +createdAt : DateTime
+    +updatedAt : DateTime
+    --
+    +canPerform(permission : String) : Boolean
+    +deactivate() : void
+  }
+
+  class Role {
+    +id : UUID
+    +name : String
+    +description : String
+  }
+
+  class Permission {
+    +id : UUID
+    +key : String {unique}
+    +description : String
+  }
+
+  class PasswordResetToken {
+    +id : UUID
+    -tokenHash : String
+    +expiresAt : DateTime
+    +usedAt : DateTime
+    --
+    +isExpired() : Boolean
+    +consume() : void
+  }
+}
+
+' =====================================================
+' Content
+' =====================================================
+package "Content" {
+
+  enum PostStatus {
+    DRAFT
+    PENDING_REVIEW
+    APPROVED
+    SCHEDULED
+    PUBLISHED
+    REJECTED
+    ARCHIVED
+  }
+
+  class Post {
+    +id : UUID
+    +title : String
+    +slug : String {unique}
+    +excerpt : String
+    +content : JSON
+    +status : PostStatus
+    +readingTime : Integer
+    +seoTitle : String
+    +seoDescription : String
+    +canonicalUrl : String
+    +publishedAt : DateTime
+    +scheduledAt : DateTime
+    +reviewNote : String
+    +createdAt : DateTime
+    +updatedAt : DateTime
+    --
+    +generateSlug() : String
+    +calculateReadingTime() : Integer
+    +submitForReview() : void
+    +approve(reviewer : User) : void
+    +reject(reviewer : User, note : String) : void
+    +publish() : void
+    +unpublish() : void
+    +archive() : void
+  }
+
+  class Category {
+    +id : UUID
+    +name : String
+    +slug : String {unique}
+    +description : String
+  }
+
+  class Tag {
+    +id : UUID
+    +name : String
+    +slug : String {unique}
+  }
+
+  class PostTag {
+    +postId : UUID
+    +tagId : UUID
+  }
+
+  class Media {
+    +id : UUID
+    +storageKey : String {unique}
+    +fileName : String
+    +mimeType : String
+    +sizeBytes : Long
+    +altText : String
+    +caption : String
+    +createdAt : DateTime
+  }
+
+  class PostRevision <<later>> {
+    +id : UUID
+    +versionNumber : Integer
+    +title : String
+    +content : JSON
+    +createdAt : DateTime
+  }
+}
+
+' =====================================================
+' Engagement (after MVP)
+' =====================================================
+package "Engagement" {
+
+  enum CommentStatus {
+    PENDING
+    APPROVED
+    REJECTED
+    REMOVED
+  }
+
+  class Comment <<later>> {
+    +id : UUID
+    +body : String
+    +status : CommentStatus
+    +createdAt : DateTime
+    --
+    +approve() : void
+    +reject() : void
+  }
+
+  enum SubscriptionStatus {
+    PENDING
+    CONFIRMED
+    UNSUBSCRIBED
+  }
+
+  class NewsletterSubscriber <<later>> {
+    +id : UUID
+    +email : String {unique}
+    +status : SubscriptionStatus
+    +consentAt : DateTime
+    +confirmedAt : DateTime
+    +unsubscribedAt : DateTime
+    --
+    +confirm() : void
+    +unsubscribe() : void
+  }
+
+  class PostView <<later>> {
+    +id : UUID
+    +occurredAt : DateTime
+    +visitorHash : String
+    +referrer : String
+    +isBot : Boolean
+  }
+}
+
+' =====================================================
+' Platform
+' =====================================================
+package "Platform" {
+
+  class ActivityLog {
+    +id : UUID
+    +action : String
+    +entityType : String
+    +entityId : UUID
+    +createdAt : DateTime
+  }
+
+  class Setting {
+    +key : String {unique}
+    +value : String
+  }
+
+  class Redirect <<later>> {
+    +id : UUID
+    +fromPath : String {unique}
+    +toPath : String
+    +statusCode : Integer
+  }
+}
+
+' =====================================================
+' Relationships – Identity & Access
+' =====================================================
+Role "1" -- "0..*" User : assigned to >
+Role "0..*" -- "0..*" Permission : grants >
+User "1" -- "0..*" PasswordResetToken : requests >
+
+' =====================================================
+' Relationships – Content
+' =====================================================
+User "1" -- "0..*" Post : author >
+User "0..1" -- "0..*" Post : reviewer >
+Category "1" -- "0..*" Post : classifies >
+Post "0..*" -- "0..*" Tag : tagged with >
+(Post, Tag) .. PostTag
+Post "0..*" --> "0..1" Media : featured image
+User "1" -- "0..*" Media : uploads >
+Post "1" *-- "0..*" PostRevision : history
+User "1" -- "0..*" PostRevision : created by <
+Post ..> PostStatus
+
+' =====================================================
+' Relationships – Engagement
+' =====================================================
+Post "1" *-- "0..*" Comment : has
+User "0..1" -- "0..*" Comment : writes >
+Comment "0..1" <-- "0..*" Comment : replies to
+Comment ..> CommentStatus
+NewsletterSubscriber ..> SubscriptionStatus
+Post "1" -- "0..*" PostView : viewed in
+
+' =====================================================
+' Relationships – Platform
+' =====================================================
+User "0..1" -- "0..*" ActivityLog : performs >
+
+note right of Role
+  Simple model: one role per user.
+  Becomes many-to-many if multiple
+  roles are chosen (open decision).
+end note
+
+note bottom of Post
+  Only PUBLISHED posts are public.
+  Allowed transitions:
+  DRAFT -> PENDING_REVIEW -> APPROVED | REJECTED
+  APPROVED -> PUBLISHED (or SCHEDULED, v2)
+  REJECTED -> DRAFT
+  PUBLISHED -> DRAFT | ARCHIVED
+  ARCHIVED -> DRAFT
+end note
+
+legend right
+  Grey classes: planned after the MVP
+  (P1 post-launch, Version 2, or later).
+endlegend
+
+@enduml

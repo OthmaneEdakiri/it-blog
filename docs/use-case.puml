@@ -1,0 +1,158 @@
+@startuml Use_Case
+title IT Blog Platform – Use Case Diagram
+
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam ArrowColor #444444
+skinparam usecase {
+  BackgroundColor White
+  BorderColor #444444
+  BackgroundColor<<later>> #EEEEEE
+  BorderColor<<later>> #999999
+}
+
+' ===================== Actors =====================
+actor "Visitor\n(Reader)" as Visitor
+actor "Authenticated\nUser" as Staff
+actor "Author" as Author
+actor "Editor" as Editor
+actor "Admin" as Admin
+actor "Super Admin" as SuperAdmin
+actor "Email Service" as Email <<system>>
+
+' Role hierarchy (Admin is assumed to inherit the editorial rights of Editor)
+Staff <|-- Author
+Staff <|-- Editor
+Editor <|-- Admin
+Admin <|-- SuperAdmin
+
+' ===================== System =====================
+rectangle "IT Blog Platform" {
+
+  package "Public Website" {
+    usecase "Browse articles" as UC_Browse
+    usecase "Read article" as UC_Read
+    usecase "Search articles" as UC_Search
+    usecase "Filter by category / tag" as UC_Filter
+    usecase "View author profile" as UC_AuthorProfile
+  }
+
+  package "Authentication" {
+    usecase "Sign in" as UC_SignIn
+    usecase "Sign out" as UC_SignOut
+    usecase "Reset password" as UC_Reset
+    usecase "Send reset email" as UC_SendReset
+    usecase "Update profile" as UC_Profile
+    usecase "View dashboard" as UC_Dash
+  }
+
+  package "Article Authoring" {
+    usecase "Create article" as UC_Create
+    usecase "Edit own draft" as UC_Edit
+    usecase "Save as draft" as UC_Draft
+    usecase "Assign category and tags" as UC_Taxo
+    usecase "Upload / select\nfeatured image" as UC_Image
+    usecase "Preview article" as UC_Preview
+    usecase "Submit for review" as UC_Submit
+    usecase "Validate required fields" as UC_Validate
+  }
+
+  package "Editorial Workflow" {
+    usecase "Review article" as UC_Review
+    usecase "Approve article" as UC_Approve
+    usecase "Reject with feedback" as UC_Reject
+    usecase "Publish article" as UC_Publish
+    usecase "Unpublish / archive article" as UC_Unpublish
+    usecase "Manage all articles" as UC_ManageAll
+    usecase "Update sitemap\nand cache" as UC_Revalidate
+  }
+
+  package "Content Administration" {
+    usecase "Manage categories" as UC_Cat
+    usecase "Manage tags" as UC_Tag
+    usecase "Manage media library" as UC_Media
+  }
+
+  package "Platform Administration" {
+    usecase "Manage users" as UC_Users
+    usecase "Assign roles" as UC_Roles
+    usecase "Activate / deactivate\naccount" as UC_Deactivate
+    usecase "Configure settings" as UC_Settings
+  }
+
+  package "After MVP" {
+    usecase "Subscribe to newsletter" as UC_Subscribe <<later>>
+    usecase "Post a comment" as UC_Comment <<later>>
+    usecase "Moderate comments" as UC_Moderate <<later>>
+    usecase "Schedule publication" as UC_Schedule <<later>>
+    usecase "Manage subscribers" as UC_Subs <<later>>
+    usecase "View analytics" as UC_Analytics <<later>>
+  }
+}
+
+' ===================== Visitor =====================
+Visitor --> UC_Browse
+Visitor --> UC_Read
+Visitor --> UC_Search
+Visitor --> UC_AuthorProfile
+UC_Filter .> UC_Browse : <<extend>>
+
+' ===================== Authenticated users =====================
+Staff --> UC_SignIn
+Staff --> UC_SignOut
+Staff --> UC_Reset
+Staff --> UC_Profile
+Staff --> UC_Dash
+UC_Reset .> UC_SendReset : <<include>>
+UC_SendReset -- Email
+
+' ===================== Author =====================
+Author --> UC_Create
+Author --> UC_Edit
+Author --> UC_Draft
+Author --> UC_Preview
+Author --> UC_Submit
+UC_Create .> UC_Taxo : <<include>>
+UC_Image .> UC_Create : <<extend>>
+UC_Submit .> UC_Validate : <<include>>
+
+' ===================== Editor (inherited by Admin and Super Admin) =====================
+Editor --> UC_Review
+Editor --> UC_Publish
+Editor --> UC_Unpublish
+Editor --> UC_ManageAll
+UC_Approve .> UC_Review : <<extend>>
+UC_Reject .> UC_Review : <<extend>>
+UC_Publish .> UC_Revalidate : <<include>>
+UC_Unpublish .> UC_Revalidate : <<include>>
+
+' ===================== Admin (Super Admin inherits everything) =====================
+Admin --> UC_Cat
+Admin --> UC_Tag
+Admin --> UC_Media
+Admin --> UC_Users
+Admin --> UC_Settings
+UC_Roles .> UC_Users : <<extend>>
+UC_Deactivate .> UC_Users : <<extend>>
+
+' ===================== After MVP =====================
+Visitor --> UC_Subscribe
+Visitor --> UC_Comment
+Editor --> UC_Moderate
+Editor --> UC_Schedule
+Admin --> UC_Subs
+Admin --> UC_Analytics
+UC_Schedule .> UC_Publish : <<extend>>
+
+note right of SuperAdmin
+  Super Admin has full access to all
+  features and platform configuration.
+end note
+
+legend right
+  Grey use cases: planned after the MVP
+  (P1 post-launch or Version 2).
+endlegend
+
+@enduml
