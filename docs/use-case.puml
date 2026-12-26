@@ -1,158 +1,166 @@
-@startuml Use_Case
-title IT Blog Platform – Use Case Diagram
+@startuml ITBlog_CasUtilisation
+title Diagramme de cas d'utilisation — IT Blog Platform (v1.0)
 
 left to right direction
 skinparam shadowing false
 skinparam packageStyle rectangle
-skinparam ArrowColor #444444
+skinparam ArrowColor #3B5B92
+skinparam actor {
+  BorderColor #3B5B92
+  BackgroundColor #FFFFFF
+}
 skinparam usecase {
-  BackgroundColor White
-  BorderColor #444444
-  BackgroundColor<<later>> #EEEEEE
-  BorderColor<<later>> #999999
+  BorderColor #3B5B92
+  BackgroundColor #F7F9FC
+}
+skinparam rectangle {
+  BorderColor #8A9BB8
+  BackgroundColor #FFFFFF
 }
 
-' ===================== Actors =====================
-actor "Visitor\n(Reader)" as Visitor
-actor "Authenticated\nUser" as Staff
-actor "Author" as Author
-actor "Editor" as Editor
-actor "Admin" as Admin
-actor "Super Admin" as SuperAdmin
-actor "Email Service" as Email <<system>>
+' ---------- Acteurs ----------
+actor "Visiteur" as VIS
+actor "Auteur" as AUT
+actor "Éditeur" as EDI
+actor "Administrateur" as ADM
+actor "Super\nAdministrateur" as SADM
+actor "Service e-mail\n(Resend)" as MAIL <<système>>
 
-' Role hierarchy (Admin is assumed to inherit the editorial rights of Editor)
-Staff <|-- Author
-Staff <|-- Editor
-Editor <|-- Admin
-Admin <|-- SuperAdmin
+' Héritage des rôles : chaque rôle hérite des droits du rôle inférieur
+EDI --|> AUT
+ADM --|> EDI
+SADM --|> ADM
 
-' ===================== System =====================
-rectangle "IT Blog Platform" {
-
-  package "Public Website" {
-    usecase "Browse articles" as UC_Browse
-    usecase "Read article" as UC_Read
-    usecase "Search articles" as UC_Search
-    usecase "Filter by category / tag" as UC_Filter
-    usecase "View author profile" as UC_AuthorProfile
-  }
-
-  package "Authentication" {
-    usecase "Sign in" as UC_SignIn
-    usecase "Sign out" as UC_SignOut
-    usecase "Reset password" as UC_Reset
-    usecase "Send reset email" as UC_SendReset
-    usecase "Update profile" as UC_Profile
-    usecase "View dashboard" as UC_Dash
-  }
-
-  package "Article Authoring" {
-    usecase "Create article" as UC_Create
-    usecase "Edit own draft" as UC_Edit
-    usecase "Save as draft" as UC_Draft
-    usecase "Assign category and tags" as UC_Taxo
-    usecase "Upload / select\nfeatured image" as UC_Image
-    usecase "Preview article" as UC_Preview
-    usecase "Submit for review" as UC_Submit
-    usecase "Validate required fields" as UC_Validate
-  }
-
-  package "Editorial Workflow" {
-    usecase "Review article" as UC_Review
-    usecase "Approve article" as UC_Approve
-    usecase "Reject with feedback" as UC_Reject
-    usecase "Publish article" as UC_Publish
-    usecase "Unpublish / archive article" as UC_Unpublish
-    usecase "Manage all articles" as UC_ManageAll
-    usecase "Update sitemap\nand cache" as UC_Revalidate
-  }
-
-  package "Content Administration" {
-    usecase "Manage categories" as UC_Cat
-    usecase "Manage tags" as UC_Tag
-    usecase "Manage media library" as UC_Media
-  }
-
-  package "Platform Administration" {
-    usecase "Manage users" as UC_Users
-    usecase "Assign roles" as UC_Roles
-    usecase "Activate / deactivate\naccount" as UC_Deactivate
-    usecase "Configure settings" as UC_Settings
-  }
-
-  package "After MVP" {
-    usecase "Subscribe to newsletter" as UC_Subscribe <<later>>
-    usecase "Post a comment" as UC_Comment <<later>>
-    usecase "Moderate comments" as UC_Moderate <<later>>
-    usecase "Schedule publication" as UC_Schedule <<later>>
-    usecase "Manage subscribers" as UC_Subs <<later>>
-    usecase "View analytics" as UC_Analytics <<later>>
-  }
+' ---------- Site public ----------
+rectangle "Site public" {
+  usecase "Consulter les articles publiés" as UC_LIST
+  usecase "Lire un article" as UC_READ
+  usecase "Rechercher des articles" as UC_SEARCH
+  usecase "Filtrer par catégorie,\ntag ou auteur" as UC_FILTER
+  usecase "Parcourir une catégorie,\nun tag ou un auteur" as UC_BROWSE
+  usecase "Consulter les pages statiques\n(à propos, confidentialité, conditions)" as UC_STATIC
+  usecase "Envoyer un message de contact" as UC_CONTACT
+  usecase "Consulter le flux RSS" as UC_RSS
 }
 
-' ===================== Visitor =====================
-Visitor --> UC_Browse
-Visitor --> UC_Read
-Visitor --> UC_Search
-Visitor --> UC_AuthorProfile
-UC_Filter .> UC_Browse : <<extend>>
+' ---------- Authentification ----------
+rectangle "Authentification" {
+  usecase "S'authentifier" as UC_LOGIN
+  usecase "Réinitialiser le mot de passe" as UC_RESET
+  usecase "Gérer son profil" as UC_PROFILE
+}
 
-' ===================== Authenticated users =====================
-Staff --> UC_SignIn
-Staff --> UC_SignOut
-Staff --> UC_Reset
-Staff --> UC_Profile
-Staff --> UC_Dash
-UC_Reset .> UC_SendReset : <<include>>
-UC_SendReset -- Email
+' ---------- Rédaction ----------
+rectangle "Rédaction des articles" {
+  usecase "Rédiger un article" as UC_WRITE
+  usecase "Modifier son article\n(DRAFT ou REJECTED)" as UC_EDIT
+  usecase "Choisir catégorie et tags" as UC_CATTAG
+  usecase "Téléverser un média" as UC_UPLOAD
+  usecase "Prévisualiser un article" as UC_PREVIEW
+  usecase "Soumettre à la révision" as UC_SUBMIT
+  usecase "Retirer de la révision" as UC_WITHDRAW
+  usecase "Consulter les notes de rejet" as UC_NOTES
+}
 
-' ===================== Author =====================
-Author --> UC_Create
-Author --> UC_Edit
-Author --> UC_Draft
-Author --> UC_Preview
-Author --> UC_Submit
-UC_Create .> UC_Taxo : <<include>>
-UC_Image .> UC_Create : <<extend>>
-UC_Submit .> UC_Validate : <<include>>
+' ---------- Workflow éditorial ----------
+rectangle "Workflow éditorial" {
+  usecase "Réviser un article en attente" as UC_REVIEW
+  usecase "Approuver un article" as UC_APPROVE
+  usecase "Rejeter un article" as UC_REJECT
+  usecase "Rédiger la note de rejet" as UC_NOTE
+  usecase "Publier un article" as UC_PUBLISH
+  usecase "Dépublier un article\n(retour en DRAFT)" as UC_UNPUB
+  usecase "Archiver un article" as UC_ARCH
+  usecase "Restaurer un article archivé" as UC_RESTORE
+  usecase "Corriger un article publié" as UC_EDITPUB
+  usecase "Modifier le slug" as UC_SLUG
+  usecase "Enregistrer l'ancien slug\n(redirection 301)" as UC_REDIR
+  usecase "Revalider les pages en cache" as UC_REVAL
+}
 
-' ===================== Editor (inherited by Admin and Super Admin) =====================
-Editor --> UC_Review
-Editor --> UC_Publish
-Editor --> UC_Unpublish
-Editor --> UC_ManageAll
-UC_Approve .> UC_Review : <<extend>>
-UC_Reject .> UC_Review : <<extend>>
-UC_Publish .> UC_Revalidate : <<include>>
-UC_Unpublish .> UC_Revalidate : <<include>>
+' ---------- Taxonomie ----------
+rectangle "Taxonomie" {
+  usecase "Gérer les catégories" as UC_CAT
+  usecase "Réassigner les articles\nd'une catégorie" as UC_REASSIGN
+  usecase "Gérer les tags" as UC_TAG
+}
 
-' ===================== Admin (Super Admin inherits everything) =====================
-Admin --> UC_Cat
-Admin --> UC_Tag
-Admin --> UC_Media
-Admin --> UC_Users
-Admin --> UC_Settings
-UC_Roles .> UC_Users : <<extend>>
-UC_Deactivate .> UC_Users : <<extend>>
+' ---------- Administration ----------
+rectangle "Administration" {
+  usecase "Gérer les comptes\nAuteur et Éditeur" as UC_USERS
+  usecase "Gérer les comptes\nAdmin et Super Admin" as UC_PRIV
+  usecase "Gérer les paramètres généraux" as UC_SET
+  usecase "Gérer les paramètres de sécurité\n(vidéos autorisées, limites d'upload)" as UC_SEC
+}
 
-' ===================== After MVP =====================
-Visitor --> UC_Subscribe
-Visitor --> UC_Comment
-Editor --> UC_Moderate
-Editor --> UC_Schedule
-Admin --> UC_Subs
-Admin --> UC_Analytics
-UC_Schedule .> UC_Publish : <<extend>>
+' ---------- Liens acteurs / cas d'utilisation ----------
+VIS --> UC_LIST
+VIS --> UC_READ
+VIS --> UC_SEARCH
+VIS --> UC_BROWSE
+VIS --> UC_STATIC
+VIS --> UC_CONTACT
+VIS --> UC_RSS
 
-note right of SuperAdmin
-  Super Admin has full access to all
-  features and platform configuration.
+AUT --> UC_LOGIN
+AUT --> UC_PROFILE
+AUT --> UC_WRITE
+AUT --> UC_EDIT
+AUT --> UC_SUBMIT
+AUT --> UC_WITHDRAW
+AUT --> UC_NOTES
+
+EDI --> UC_REVIEW
+EDI --> UC_PUBLISH
+EDI --> UC_UNPUB
+EDI --> UC_ARCH
+EDI --> UC_RESTORE
+EDI --> UC_EDITPUB
+EDI --> UC_CAT
+EDI --> UC_TAG
+
+ADM --> UC_USERS
+ADM --> UC_SET
+
+SADM --> UC_PRIV
+SADM --> UC_SEC
+
+UC_RESET -- MAIL
+UC_CONTACT -- MAIL
+
+' ---------- Relations entre cas d'utilisation ----------
+UC_FILTER ..> UC_SEARCH : <<extend>>
+UC_RESET ..> UC_LOGIN : <<extend>>
+
+UC_WRITE ..> UC_CATTAG : <<include>>
+UC_EDIT ..> UC_CATTAG : <<include>>
+UC_UPLOAD ..> UC_WRITE : <<extend>>
+UC_UPLOAD ..> UC_EDIT : <<extend>>
+UC_PREVIEW ..> UC_WRITE : <<extend>>
+UC_PREVIEW ..> UC_EDIT : <<extend>>
+
+UC_APPROVE ..> UC_REVIEW : <<extend>>
+UC_REJECT ..> UC_REVIEW : <<extend>>
+UC_REJECT ..> UC_NOTE : <<include>>
+
+UC_PUBLISH ..> UC_REVAL : <<include>>
+UC_UNPUB ..> UC_REVAL : <<include>>
+UC_ARCH ..> UC_REVAL : <<include>>
+UC_EDITPUB ..> UC_REVAL : <<include>>
+UC_SLUG ..> UC_EDITPUB : <<extend>>
+UC_SLUG ..> UC_REDIR : <<include>>
+
+UC_REASSIGN ..> UC_CAT : <<extend>>
+
+note right of UC_REVIEW
+  Un éditeur ne peut pas approuver
+  son propre article (sauf Super Admin,
+  action journalisée).
 end note
 
-legend right
-  Grey use cases: planned after the MVP
-  (P1 post-launch or Version 2).
-endlegend
+note bottom of UC_EDITPUB
+  Réservé à Éditeur et plus : pas
+  d'historique de révisions en v1.0.
+end note
 
 @enduml

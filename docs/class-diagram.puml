@@ -1,272 +1,209 @@
-@startuml class_diagram
-title IT Blog Platform – Class Diagram (domain model)
+@startuml ITBlog_Classes
+title Diagramme de classes — IT Blog Platform (v1.0)
 
 skinparam shadowing false
 skinparam classAttributeIconSize 0
-skinparam packageStyle rectangle
-skinparam ArrowColor #444444
+skinparam ArrowColor #3B5B92
 skinparam class {
-  BackgroundColor White
-  BorderColor #444444
-  BackgroundColor<<later>> #EEEEEE
-  BorderColor<<later>> #999999
+  BorderColor #3B5B92
+  BackgroundColor #F7F9FC
+}
+skinparam enum {
+  BorderColor #8A6D3B
+  BackgroundColor #FFF8E8
 }
 hide empty members
 
-' =====================================================
-' Identity & Access
-' =====================================================
-package "Identity & Access" {
-
-  class User {
-    +id : UUID
-    +name : String
-    +email : String {unique, case-insensitive}
-    -passwordHash : String
-    +slug : String {unique}
-    +bio : String
-    +avatarUrl : String
-    +isActive : Boolean
-    +createdAt : DateTime
-    +updatedAt : DateTime
-    --
-    +canPerform(permission : String) : Boolean
-    +deactivate() : void
-  }
-
-  class Role {
-    +id : UUID
-    +name : String
-    +description : String
-  }
-
-  class Permission {
-    +id : UUID
-    +key : String {unique}
-    +description : String
-  }
-
-  class PasswordResetToken {
-    +id : UUID
-    -tokenHash : String
-    +expiresAt : DateTime
-    +usedAt : DateTime
-    --
-    +isExpired() : Boolean
-    +consume() : void
-  }
+' ---------- Énumérations ----------
+enum Role {
+  AUTHOR
+  EDITOR
+  ADMIN
+  SUPER_ADMIN
 }
 
-' =====================================================
-' Content
-' =====================================================
-package "Content" {
-
-  enum PostStatus {
-    DRAFT
-    PENDING_REVIEW
-    APPROVED
-    SCHEDULED
-    PUBLISHED
-    REJECTED
-    ARCHIVED
-  }
-
-  class Post {
-    +id : UUID
-    +title : String
-    +slug : String {unique}
-    +excerpt : String
-    +content : JSON
-    +status : PostStatus
-    +readingTime : Integer
-    +seoTitle : String
-    +seoDescription : String
-    +canonicalUrl : String
-    +publishedAt : DateTime
-    +scheduledAt : DateTime
-    +reviewNote : String
-    +createdAt : DateTime
-    +updatedAt : DateTime
-    --
-    +generateSlug() : String
-    +calculateReadingTime() : Integer
-    +submitForReview() : void
-    +approve(reviewer : User) : void
-    +reject(reviewer : User, note : String) : void
-    +publish() : void
-    +unpublish() : void
-    +archive() : void
-  }
-
-  class Category {
-    +id : UUID
-    +name : String
-    +slug : String {unique}
-    +description : String
-  }
-
-  class Tag {
-    +id : UUID
-    +name : String
-    +slug : String {unique}
-  }
-
-  class PostTag {
-    +postId : UUID
-    +tagId : UUID
-  }
-
-  class Media {
-    +id : UUID
-    +storageKey : String {unique}
-    +fileName : String
-    +mimeType : String
-    +sizeBytes : Long
-    +altText : String
-    +caption : String
-    +createdAt : DateTime
-  }
-
-  class PostRevision <<later>> {
-    +id : UUID
-    +versionNumber : Integer
-    +title : String
-    +content : JSON
-    +createdAt : DateTime
-  }
+enum PostStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  PUBLISHED
+  ARCHIVED
 }
 
-' =====================================================
-' Engagement (after MVP)
-' =====================================================
-package "Engagement" {
-
-  enum CommentStatus {
-    PENDING
-    APPROVED
-    REJECTED
-    REMOVED
-  }
-
-  class Comment <<later>> {
-    +id : UUID
-    +body : String
-    +status : CommentStatus
-    +createdAt : DateTime
-    --
-    +approve() : void
-    +reject() : void
-  }
-
-  enum SubscriptionStatus {
-    PENDING
-    CONFIRMED
-    UNSUBSCRIBED
-  }
-
-  class NewsletterSubscriber <<later>> {
-    +id : UUID
-    +email : String {unique}
-    +status : SubscriptionStatus
-    +consentAt : DateTime
-    +confirmedAt : DateTime
-    +unsubscribedAt : DateTime
-    --
-    +confirm() : void
-    +unsubscribe() : void
-  }
-
-  class PostView <<later>> {
-    +id : UUID
-    +occurredAt : DateTime
-    +visitorHash : String
-    +referrer : String
-    +isBot : Boolean
-  }
+enum Language {
+  AR
+  EN
 }
 
-' =====================================================
-' Platform
-' =====================================================
-package "Platform" {
-
-  class ActivityLog {
-    +id : UUID
-    +action : String
-    +entityType : String
-    +entityId : UUID
-    +createdAt : DateTime
-  }
-
-  class Setting {
-    +key : String {unique}
-    +value : String
-  }
-
-  class Redirect <<later>> {
-    +id : UUID
-    +fromPath : String {unique}
-    +toPath : String
-    +statusCode : Integer
-  }
+enum ReviewDecision {
+  APPROVED
+  REJECTED
 }
 
-' =====================================================
-' Relationships – Identity & Access
-' =====================================================
-Role "1" -- "0..*" User : assigned to >
-Role "0..*" -- "0..*" Permission : grants >
-User "1" -- "0..*" PasswordResetToken : requests >
+' ---------- Classes ----------
+class User {
+  - id : UUID
+  - email : String [unique]
+  - passwordHash : String
+  - displayName : String
+  - slug : String [unique]
+  - bio : String
+  - role : Role
+  - isActive : Boolean
+  - createdAt : DateTime
+  - updatedAt : DateTime
+  + changeRole(newRole : Role, actor : User) : void
+  + deactivate(actor : User) : void
+  + reactivate(actor : User) : void
+  + canManage(target : User) : Boolean
+}
 
-' =====================================================
-' Relationships – Content
-' =====================================================
-User "1" -- "0..*" Post : author >
-User "0..1" -- "0..*" Post : reviewer >
-Category "1" -- "0..*" Post : classifies >
-Post "0..*" -- "0..*" Tag : tagged with >
+class Post {
+  - id : UUID
+  - title : String
+  - slug : String [unique]
+  - excerpt : String
+  - contentJson : JSON
+  - language : Language
+  - status : PostStatus
+  - featuredImageAlt : String
+  - metaTitle : String
+  - metaDescription : String
+  - readingTime : Integer
+  - submittedAt : DateTime
+  - publishedAt : DateTime
+  - createdAt : DateTime
+  - updatedAt : DateTime
+  + isEditableBy(user : User) : Boolean
+  + submit() : void
+  + withdraw() : void
+  + approve(reviewer : User) : void
+  + reject(reviewer : User, note : String) : void
+  + publish() : void
+  + unpublish() : void
+  + archive() : void
+  + restore() : void
+  + changeSlug(newSlug : String) : void
+}
+
+class Category {
+  - id : UUID
+  - name : String
+  - slug : String [unique]
+  - description : String
+  + canBeDeleted() : Boolean
+  + reassignPosts(target : Category) : void
+}
+
+class Tag {
+  - id : UUID
+  - name : String
+  - slug : String [unique]
+}
+
+class PostTag {
+  - postId : UUID
+  - tagId : UUID
+}
+
+class ReviewNote {
+  - id : UUID
+  - decision : ReviewDecision
+  - note : String
+  - createdAt : DateTime
+}
+
+class SlugHistory {
+  - id : UUID
+  - oldSlug : String [unique]
+  - createdAt : DateTime
+}
+
+class Media {
+  - id : UUID
+  - storageKey : String [unique]
+  - originalName : String
+  - mimeType : String
+  - sizeBytes : Integer
+  - width : Integer
+  - height : Integer
+  - uploadedAt : DateTime
+  + canBeDeleted() : Boolean
+}
+
+class ActivityLog {
+  - id : UUID
+  - action : String
+  - entityType : String
+  - entityId : UUID
+  - metadata : JSON
+  - createdAt : DateTime
+}
+
+class PasswordResetToken {
+  - id : UUID
+  - tokenHash : String
+  - expiresAt : DateTime
+  - usedAt : DateTime
+  + isValid() : Boolean
+}
+
+class Settings {
+  - siteName : String
+  - siteDescription : String
+  - contactEmail : String
+  - embedAllowlist : String[]
+  - maxUploadSizeMb : Integer
+  - allowedImageTypes : String[]
+  - updatedAt : DateTime
+}
+
+' ---------- Associations ----------
+User "1" -- "0..*" Post : écrit >
+Category "1" -- "0..*" Post : classe >
+Post "0..*" -- "0..*" Tag : est étiqueté par >
 (Post, Tag) .. PostTag
-Post "0..*" --> "0..1" Media : featured image
-User "1" -- "0..*" Media : uploads >
-Post "1" *-- "0..*" PostRevision : history
-User "1" -- "0..*" PostRevision : created by <
+
+Post "1" *-- "0..*" ReviewNote : reçoit >
+User "1" -- "0..*" ReviewNote : rédige >
+Post "1" *-- "0..*" SlugHistory : conserve >
+
+Post "0..*" --> "0..1" Media : image bannière
+User "1" -- "0..*" Media : téléverse >
+
+User "0..1" -- "0..*" ActivityLog : déclenche >
+User "1" *-- "0..*" PasswordResetToken : possède >
+User "0..1" -- "0..*" Settings : modifie >
+
+' ---------- Usage des énumérations ----------
+User ..> Role
 Post ..> PostStatus
+Post ..> Language
+ReviewNote ..> ReviewDecision
 
-' =====================================================
-' Relationships – Engagement
-' =====================================================
-Post "1" *-- "0..*" Comment : has
-User "0..1" -- "0..*" Comment : writes >
-Comment "0..1" <-- "0..*" Comment : replies to
-Comment ..> CommentStatus
-NewsletterSubscriber ..> SubscriptionStatus
-Post "1" -- "0..*" PostView : viewed in
-
-' =====================================================
-' Relationships – Platform
-' =====================================================
-User "0..1" -- "0..*" ActivityLog : performs >
-
-note right of Role
-  Simple model: one role per user.
-  Becomes many-to-many if multiple
-  roles are chosen (open decision).
+' ---------- Notes ----------
+note right of Post
+  Chaque transition de statut s'exécute dans
+  une seule transaction : statut + ActivityLog
+  + ReviewNote ou SlugHistory.
+  Seuls les articles PUBLISHED sont publics.
 end note
 
-note bottom of Post
-  Only PUBLISHED posts are public.
-  Allowed transitions:
-  DRAFT -> PENDING_REVIEW -> APPROVED | REJECTED
-  APPROVED -> PUBLISHED (or SCHEDULED, v2)
-  REJECTED -> DRAFT
-  PUBLISHED -> DRAFT | ARCHIVED
-  ARCHIVED -> DRAFT
+note bottom of PostStatus
+  SCHEDULED est réservé à la V2
+  et n'est pas exposé en v1.0.
 end note
 
-legend right
-  Grey classes: planned after the MVP
-  (P1 post-launch, Version 2, or later).
-endlegend
+note right of User
+  Email unique insensible à la casse.
+  Un utilisateur ayant des articles est
+  désactivé, jamais supprimé.
+end note
+
+note bottom of Category
+  Suppression interdite si la catégorie
+  contient des articles, sans réassignation.
+end note
 
 @enduml
