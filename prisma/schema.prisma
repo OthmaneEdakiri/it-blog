@@ -1,0 +1,205 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  AUTHOR
+  EDITOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum Language {
+  AR
+  EN
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.Citext
+  passwordHash String
+  displayName  String
+  slug         String   @unique
+  bio          String?
+  role         Role     @default(AUTHOR)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  posts               Post[]
+  reviewNotes         ReviewNote[]
+  uploadedMedia       Media[]
+  activityLogs        ActivityLog[]
+  passwordResetTokens PasswordResetToken[]
+  updatedSettings     Settings[]
+}
+
+model Post {
+  id               String     @id @default(uuid()) @db.Uuid
+  title            String
+  slug             String     @unique
+  excerpt          String?
+  contentJson      Json
+  language         Language
+  status           PostStatus @default(DRAFT)
+  featuredImageAlt String?
+  metaTitle        String?
+  metaDescription  String?
+  readingTime      Int        @default(0)
+  searchText       String     @default("")
+  searchVector     Unsupported("tsvector")?
+  submittedAt      DateTime?  @db.Timestamptz(3)
+  publishedAt      DateTime?  @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
+
+  authorId        String   @db.Uuid
+  author          User     @relation(fields: [authorId], references: [id])
+  categoryId      String   @db.Uuid
+  category        Category @relation(fields: [categoryId], references: [id])
+  featuredImageId String?  @db.Uuid
+  featuredImage   Media?   @relation("PostFeaturedImage", fields: [featuredImageId], references: [id])
+
+  postTags     PostTag[]
+  reviewNotes  ReviewNote[]
+  slugHistory  SlugHistory[]
+
+  @@index([status, publishedAt])
+  @@index([authorId])
+  @@index([categoryId])
+  @@index([featuredImageId])
+  @@index([searchVector], type: Gin)
+}
+
+model Category {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String @unique
+  description String?
+
+  posts Post[]
+}
+
+model Tag {
+  id   String @id @default(uuid()) @db.Uuid
+  name String
+  slug String @unique
+
+  postTags PostTag[]
+}
+
+model PostTag {
+  postId String @db.Uuid
+  tagId  String @db.Uuid
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+}
+
+model ReviewNote {
+  id        String         @id @default(uuid()) @db.Uuid
+  decision  ReviewDecision
+  note      String
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  postId     String @db.Uuid
+  post       Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reviewerId String @db.Uuid
+  reviewer   User   @relation(fields: [reviewerId], references: [id])
+
+  @@index([postId])
+  @@index([reviewerId])
+}
+
+model SlugHistory {
+  id        String   @id @default(uuid()) @db.Uuid
+  oldSlug   String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  postId String @db.Uuid
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+}
+
+model Media {
+  id           String   @id @default(uuid()) @db.Uuid
+  storageKey   String   @unique
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  uploadedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  uploaderId String @db.Uuid
+  uploader   User   @relation(fields: [uploaderId], references: [id])
+
+  featuredPosts Post[] @relation("PostFeaturedImage")
+
+  @@index([uploaderId])
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  action     String
+  entityType String
+  entityId   String   @db.Uuid
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  actorId String? @db.Uuid
+  actor   User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Settings {
+  id               String   @id @default(uuid()) @db.Uuid
+  siteName         String
+  siteDescription  String
+  contactEmail     String
+  embedAllowlist   String[] @default([])
+  maxUploadSizeMb  Int      @default(5)
+  allowedImageTypes String[] @default(["image/jpeg", "image/png", "image/webp", "image/avif"])
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  updatedById String? @db.Uuid
+  updatedBy   User?   @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
